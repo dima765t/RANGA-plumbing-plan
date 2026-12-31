@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl"><head><meta charset="utf-8">
+<title>תוכנית אינסטלציה מ-PDF</title>
+<meta name="claude:search" content="Hebrew tool page that turns an architect's floor plan PDF into a draft water-piping plan. The user uploads a PDF, fills in city, address, floor and apartment, checks the detected water points and concrete walls, and downloads a plan with cold and hot pipes, diameters, fittings and a quantities list, as Multigol with T branches or Pexgol with a manifold. Turquoise and burgundy look. Also: plumbing plan generator, floor plan to pipe layout.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0c1716);--ink:light-dark(#0f201f,#e9f3f1);--soft:light-dark(#4b605e,#a6bbb8);--field:light-dark(#19b3ad,#0a5754);--field-ink:light-dark(#0a1f1e,#f1fbfa);--line:light-dark(#c9d8d6,#2c403e);--tint:light-dark(#e6f6f5,#132625);--hot:light-dark(#8a1238,#ff8fae);--cold:light-dark(#00736f,#4fd8d2);--btn:#8a1238}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Rubik,"Open Sans",Arial,sans-serif;overflow-x:clip}
+h1,h2,h3{line-height:1.1;margin:0;text-wrap:balance}h2{font-size:28px}h3{font-size:18px}p{margin:0}
+.wrap{max-width:1240px;margin:auto;padding-inline:max(5vw,16px)}
+input,select,button{font:inherit;color:inherit}
+input,select{height:46px;width:100%;border:1.5px solid var(--line);border-radius:8px;background:var(--bg);padding:0 12px;font-size:16px}
+button{min-height:44px;border:1.5px solid var(--line);border-radius:8px;background:var(--bg);padding:0 14px;cursor:pointer}
+button.go{background:var(--btn);border-color:var(--btn);color:#fff;font-weight:500}
+button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:3px solid light-dark(#0f201f,#fff);outline-offset:2px}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+
+<style>
+#hero{background:var(--field);color:var(--field-ink);overflow:hidden;position:relative}
+#hero .wrap{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(28px,6vw,88px);padding-block:clamp(36px,6vw,76px) clamp(56px,7vw,90px);align-items:center}
+h1{font-size:clamp(34px,4.6vw,52px);font-weight:700}
+#hero p.lead{margin:14px 0 26px;max-width:36ch;font-size:17px}
+#details{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+#details label{font-weight:500}#details .full{grid-column:1/-1}
+#details input{margin-top:4px;border-color:transparent;background:light-dark(#fff,#0c1716);color:var(--ink)}
+#rig{position:relative}
+.pipe{position:absolute;border-radius:0}
+.pipe.h{height:26px;background:linear-gradient(#d0416d,#8a1238 45%,#560820);right:100%;width:60vw;top:64%}
+.pipe.v{width:34px;background:linear-gradient(90deg,#0b6f6c,#064644 55%,#032a29);bottom:100%;height:300px;right:22%}
+.nut{position:absolute;background:linear-gradient(#f3d38a,#c08a2c 50%,#83591a)}
+.nut.h{width:26px;height:46px;right:100%;top:calc(64% - 10px);border-radius:4px 0 0 4px}
+.nut.v{height:24px;width:56px;bottom:100%;right:calc(22% - 11px);border-radius:4px 4px 0 0;background:linear-gradient(90deg,#f3d38a,#c08a2c 50%,#83591a)}
+#drop{position:relative;display:grid;place-content:center;justify-items:center;text-align:center;gap:8px;aspect-ratio:16/10.5;width:100%;background:#fff;color:#0f201f;border-radius:14px;cursor:pointer;overflow:hidden;box-shadow:0 18px 0 -6px rgba(3,42,41,.28)}
+#drop svg.plan{position:absolute;inset:0;width:100%;height:100%;color:#cfe6e4}
+#drop>span{position:relative;background:#fff;padding:0 14px}
+#drop b{position:relative;direction:ltr;font-size:clamp(30px,4.4vw,50px);line-height:1.1;font-weight:700;background:#fff;padding:2px 18px}
+#drop.over,#drop:hover{background:#f3fbfb}#drop:focus-within{outline:4px solid #0f201f;outline-offset:3px}
+#file{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}
+@media(max-width:720px){#hero .wrap{grid-template-columns:minmax(0,1fr)}.pipe.v{height:22px}.nut.v,.pipe.v{display:none}#rig{margin-inline-end:0}}
+</style>
+<section id="hero"><div class="wrap">
+ <div>
+  <h1>תוכנית אדריכל נכנסת, תוכנית מים יוצאת</h1>
+  <p class="lead">מעלים PDF של הדירה, בודקים את נקודות המים שזוהו, ומורידים תוכנית PDF עם קטרים וכתב כמויות.</p>
+  <form id="details" autocomplete="off">
+   <label>עיר<input id="city"></label>
+   <label>כתובת<input id="address"></label>
+   <label>קומה<input id="floor"></label>
+   <label>דירה<input id="apt"></label>
+  </form>
+ </div>
+ <div id="rig">
+  <i class="pipe h"></i><i class="nut h"></i><i class="pipe v"></i><i class="nut v"></i>
+  <label id="drop">
+   <svg class="plan" viewBox="0 0 640 420" preserveAspectRatio="xMidYMid slice" fill="none" stroke="currentColor" aria-hidden="true"><path stroke-width="12" d="M30 30H610V390H400M300 390H30V30M230 30V100M230 180V230H30M610 230H470M390 230V30"/><path stroke-width="3" d="M230 100a80 80 0 0 1-80 80M400 390a100 100 0 0 0-100-100V390M250 50h60v120h-60zM262 62h36v96h-36zM560 50h34v44h-34zM470 50h50v50h-50zM45 330h150v45H45zM60 340h40v25H60zM480 260h110v70H480z"/></svg>
+   <b>Upload a PDF</b><span id="dropnote">גוררים לכאן את תוכנית האדריכל, או לוחצים לבחירה</span>
+   <input id="file" type="file" accept="application/pdf,.pdf" aria-label="Upload a PDF">
+  </label>
+ </div>
+</div></section>
+
+<style>
+#method{background:var(--tint);padding-block:clamp(26px,3.6vw,44px)}
+#method fieldset{border:0;padding:0;margin:0}#method legend{font-size:28px;font-weight:700;line-height:1.1;padding:0;margin-bottom:16px}
+#opts{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+#opts label{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:8px 20px;align-items:center;background:var(--bg);border:2px solid var(--line);border-radius:14px;padding:18px 20px;cursor:pointer}
+#opts label:has(:checked){border-color:var(--btn);box-shadow:inset 0 0 0 2px var(--btn)}#opts label:has(:focus-visible){outline:3px solid var(--ink);outline-offset:3px}
+#opts b{display:flex;align-items:center;gap:10px;font-size:24px;line-height:1.2}#opts input{width:22px;height:22px;flex:none;accent-color:#8a1238;padding:0}
+#opts small{display:block;font-size:15px;color:var(--soft);margin-top:6px}#opts svg{width:100%;height:auto;color:var(--ink)}
+@media(max-width:860px){#opts label{grid-template-columns:minmax(0,1fr)}#opts label>*{align-self:start}}
+@media(max-width:520px){#opts{grid-template-columns:minmax(0,1fr)}#opts svg{max-height:96px}}
+</style>
+<section id="method"><div class="wrap"><fieldset><legend>שיטת ההתקנה</legend><div id="opts">
+ <label><span><b><input type="radio" name="method" id="m-multigol" value="multigol" checked>מולטיגול</b><small>קו ראשי שמתפצל ב-T לכל נקודה. פחות צינור, יותר חיבורים.</small></span>
+  <svg viewBox="0 0 240 110" fill="none" aria-hidden="true"><path d="M6 78H222" stroke="var(--cold)" stroke-width="9"/><path d="M60 78V22M114 78V22M168 78V22M222 82V22" stroke="var(--cold)" stroke-width="5"/><g fill="var(--bg)" stroke="var(--cold)" stroke-width="4"><circle cx="60" cy="78" r="8"/><circle cx="114" cy="78" r="8"/><circle cx="168" cy="78" r="8"/></g><g fill="currentColor"><circle cx="60" cy="18" r="8"/><circle cx="114" cy="18" r="8"/><circle cx="168" cy="18" r="8"/><circle cx="222" cy="18" r="8"/></g></svg></label>
+ <label><span><b><input type="radio" name="method" id="m-pexgol" value="pexgol">פקסגול</b><small>קו רצוף מארון מחלקים לכל נקודה, בצינור מתעל. בלי חיבורים ברצפה.</small></span>
+  <svg viewBox="0 0 240 110" fill="none" aria-hidden="true"><path d="M6 86H44" stroke="var(--cold)" stroke-width="9"/><path d="M50 74H60V22M50 82H114V22M50 90H168V22M50 98H222V22" stroke="var(--cold)" stroke-width="5"/><rect x="30" y="62" width="24" height="44" rx="3" fill="#c08a2c"/><g fill="currentColor"><circle cx="60" cy="18" r="8"/><circle cx="114" cy="18" r="8"/><circle cx="168" cy="18" r="8"/><circle cx="222" cy="18" r="8"/></g></svg></label>
+</div></fieldset></div></section>
+
+<style>
+#work{padding-block:clamp(28px,4vw,52px)}
+#head{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:end;justify-content:space-between;margin-bottom:16px}
+#head p{color:var(--soft);margin-top:6px;max-width:70ch}
+#msg{background:var(--tint);border-radius:10px;padding:12px 16px;margin-bottom:12px;display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center}
+#msg span{flex:1 1 260px}
+#msg.bad{background:light-dark(#fbe6ec,#3a1320)}
+#bar{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px;align-items:center}
+#bar button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+#bar button{padding-inline:10px}#bar{gap:6px}#bar select{width:auto;height:44px}#bar .sp{flex:1}
+#stage{position:relative;border:1.5px solid var(--line);border-radius:12px;overflow:hidden;background:#fff}
+#svg{display:block;width:100%;height:min(74vh,760px);touch-action:none;direction:ltr;background:#fff}
+#zoom{position:absolute;bottom:10px;left:10px;display:flex;gap:6px}
+#zoom button{width:44px;padding:0;background:#fff;color:#0f201f;border-color:#c9d8d6;font-size:20px}
+#cal{position:absolute;top:10px;right:10px;background:var(--bg);border:1.5px solid var(--line);border-radius:10px;padding:12px;display:flex;gap:8px;align-items:center}
+#cal input{width:90px}
+#set{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:14px}
+#set label{font-size:15px;color:var(--soft)}#set input{margin-top:3px;color:var(--ink)}#set input[type=range]{padding:0}
+@media(max-width:720px){#set{grid-template-columns:1fr 1fr}#svg{height:46vh}}
+</style>
+<section id="work"><div class="wrap">
+ <div id="head"><div><h2 id="wtitle">דירה לדוגמה</h2><p id="wsub">כך נראית התוצאה. אפשר לגרור נקודות ולראות את הצנרת מתעדכנת, או להעלות תוכנית משלכם.</p></div>
+  <button id="save" class="go dl" hidden></button></div>
+ <div id="msg" role="status" hidden><span></span><button id="act1" class="go"></button><button id="act2"></button></div>
+ <div id="bar" role="toolbar" aria-label="כלי עריכה">
+  <button data-tool="move" aria-pressed="true">בחירה והזזה</button>
+  <button data-tool="add">הוספת נקודה</button><select id="kind" aria-label="סוג נקודה"></select>
+  <button data-tool="c">סימון בטון</button><button data-tool="o">פתיחת מעבר</button><button data-tool="w">סימון חדר רחצה</button><button data-tool="f">סימון קבועה</button>
+  <button data-tool="cal">כיול מידה</button><span class="sp"></span>
+  <button id="del" disabled>מחיקה</button><button id="undo" disabled>ביטול</button>
+ </div>
+ <div id="stage"><svg id="svg" aria-label="תוכנית הדירה עם צנרת מים"></svg>
+  <div id="zoom"><button id="zin" aria-label="הגדלה">+</button><button id="zout" aria-label="הקטנה">−</button><button id="zfit" aria-label="התאמה למסך">⤢</button></div>
+  <form id="cal" hidden><label for="calm">אורך הקו במטרים</label><input id="calm" type="number" step="0.01" min="0.05"><button class="go">עדכון</button></form>
+ </div>
+ <div id="set">
+  <label>קנה מידה 1:<input id="scale" type="number" min="5" max="1000" value="50"></label>
+  <label>רגישות זיהוי בטון<input id="thr" type="range" min="40" max="235" value="140"></label>
+  <label>צינור אנכי לכל נקודה (מ׳)<input id="dropm" type="number" step="0.1" min="0" max="4" value="0.6"></label>
+  <label>תוספת פחת (%)<input id="waste" type="number" min="0" max="50" value="7"></label>
+ </div>
+</div></section>
+
+<style>
+#res{background:var(--tint);padding-block:clamp(28px,4vw,52px)}
+#res .wrap{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,4fr);gap:clamp(24px,4vw,56px)}
+#sum{display:flex;gap:28px;margin:18px 0 22px;flex-wrap:wrap}#sum b{display:block;font-size:40px;line-height:1.1;font-weight:700}#sum .h{color:var(--hot)}
+table{width:100%;border-collapse:collapse;margin:8px 0 22px;font-variant-numeric:tabular-nums}
+th,td{text-align:start;padding:8px 4px;border-bottom:1px solid var(--line)}th{font-weight:500;color:var(--soft);font-size:14px}
+td i{display:inline-block;width:26px;border-top:5px solid var(--cold);vertical-align:middle;margin-inline-end:8px}td i.h{border-top-style:dashed;border-color:var(--hot)}
+#checks{padding:0;margin:14px 0 0;list-style:none}#checks li{padding:11px 0;border-bottom:1px solid var(--line)}#checks li.bad{color:var(--hot);font-weight:500}
+#rules{margin-top:26px}#rules p{margin-top:8px;color:var(--soft)}
+footer{background:var(--field);color:var(--field-ink);padding-block:26px}
+@media(max-width:720px){#res .wrap{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section id="res"><div class="wrap">
+ <div><h2>כמויות</h2><div id="sum"></div>
+  <table><thead><tr><th>צינור</th><th>נטו (מ׳)</th><th>להזמנה (מ׳)</th></tr></thead><tbody id="tp"></tbody></table>
+  <table><thead><tr><th id="tth"></th><th>מק״ט גולן</th><th>יח׳</th></tr></thead><tbody id="tt"></tbody></table>
+ </div>
+ <div><h2>לבדוק לפני ביצוע</h2><ul id="checks"></ul>
+  <div id="rules"><h3>איך התוואי נקבע</h3>
+  <p data-m="pexgol" hidden>קו נפרד ורצוף מארון המחלקים לכל נקודה, בלי T. הקווים ישרים ועוקפים בטון, קבועות וארונות מסומנים.</p>
+  <p data-m="multigol">קו ראשי עם הסתעפויות, בלי מחלקים. הקווים ישרים, עוקפים בטון ומתרחקים ממנו כשיש מקום, עוקפים קבועות וארונות מסומנים, ואין T ברצפת חדר רחצה.</p>
+  <p>הכללים לקוחים מת״י 1205 חלקים 0, 1 ו-3 ומהוראות ההתקנה של גולן. ניקוז וביוב (חלקים 2 ו-4) לא מתוכננים כאן. חלקים 2, 5 ו-6 עדיין לא נבדקו מול המקור.</p>
+  <p>הקוטר הוא הגדול מבין המינימום בטבלה 1 של ת״י 1205 חלק 1 לבין הקוטר שבו המהירות אינה עולה על 1.5 מ׳ לשנייה. הפסדי לחץ לא מחושבים.</p></div>
+ </div>
+</div></section>
+<style>
+#get{background:var(--field);color:var(--field-ink)}#get .wrap{display:flex;flex-wrap:wrap;gap:16px 32px;align-items:center;justify-content:space-between;padding-block:clamp(24px,3.4vw,40px)}
+#get p{margin-top:6px}#get button{min-height:56px;padding-inline:28px;font-size:19px}footer{border-top:1px solid color-mix(in srgb,currentColor 25%,transparent)}
+</style>
+<section id="get"><div class="wrap"><div><h2 id="dlh"></h2><p>קובץ PDF בקנה מידה, עם פרטי הדירה, הקטרים והכמויות.</p></div><button id="save2" class="go dl" hidden></button><p id="nodl" hidden>ההורדה זמינה כשהדף פתוח בתוך Claude.</p></div></section>
+<footer><div class="wrap">טיוטת תכנון למים קרים וחמים בלבד. אין לבצע לפני אישור וחתימה של מתכנן אינסטלציה.</div></footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
+<script src="plan.js"></script>
+<script src="app.js"></script>
+</body></html>

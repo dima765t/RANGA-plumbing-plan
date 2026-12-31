@@ -1,0 +1,4 @@
+node_modules/
+# Licensed standards, catalogues and customer plans must never be committed
+*.pdf
+.DS_Store
