@@ -359,6 +359,8 @@ let saved = 'multigol'; try { saved = localStorage.getItem('plumb-method') || sa
 setMethod(saved);
 const hot = self.claude?.hot; hot?.snapshot?.(() => ({ f: form(), m: method })); hot?.ready ? hot.ready(boot) : boot(hot?.data);
 sampleFlat();
-if (!self.claude?.use) dlState = 1;
-else { claude.use('sample').then(s => { sample = s; }); claude.use('downloads').then(d => { downloads = d; dlState = 1; if (W) paint(); }); }
+if (!self.claude?.use) {   // opened as an ordinary website: the browser saves the file itself
+  downloads = { save: async ({ filename, data }) => { const a = document.createElement('a'); a.href = URL.createObjectURL(data); a.download = filename; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); } };
+  paint();
+} else { claude.use('sample').then(s => { sample = s; }); claude.use('downloads').then(d => { downloads = d; dlState = 1; if (W) paint(); }); }
 }

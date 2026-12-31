@@ -146,4 +146,4 @@ npm test        # Node 20 or newer
 npm start       # http://localhost:8000, needs Python 3
 ```
 
-The page is hosted as a Claude artifact, which provides fixture detection and the PDF download. Opened locally, upload and editing work, but those two are unavailable. pdf.js and pdf-lib load from cdnjs.
+The page is hosted as a Claude artifact, which provides automatic fixture detection. As an ordinary website (GitHub Pages or local), upload, editing and the PDF download work, but fixtures are placed by hand. The root `index.html` only forwards to `site/`. pdf.js and pdf-lib load from cdnjs.
