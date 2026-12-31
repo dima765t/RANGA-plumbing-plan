@@ -54,3 +54,6 @@ test('manifolds are built from 2, 3 and 4 outlet pieces', () => {
 test('Pexgol: the proposed cabinet is not squeezed between two bathrooms', () => {
   const k = pex({ zones: [{ k: 'w', x: 1.5, y: 0, w: 3, h: 2.4 }, { k: 'w', x: 4.7, y: 0, w: 2.3, h: 2.4 }] }).cabinet; assert.ok(k.y > 2.4 || k.x < 1.5 || k.x > 7);
 });
+test('Pexgol: every manifold line is numbered and names its outlet', () => {
+  const r = pex(); assert.equal(r.lines.length, r.cabinet.outs); r.lines.forEach((l, i) => { assert.equal(l.no, i + 1); assert.ok(pts.some(p => p.id === l.id)); });
+});

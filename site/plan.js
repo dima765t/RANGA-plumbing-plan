@@ -263,6 +263,7 @@
       for (const s of n.segs) { const k = n.kind + s.d, l = s.len + s.drop; (pipes[k] ||= { kind: n.kind, d: s.d, net: 0 }).net += l; }
       for (const t of n.tees) { const k = `${Math.max(t.a, t.c)}×${t.b}×${Math.min(t.a, t.c)}`; (teeCount[k] ||= { size: k, cat: t.cat, n: 0 }).n++; }
     }
+    const lineList = [];
     if (pex && cabinet) {
       const lines = k => nets.filter((n, i) => n.kind === k && n.segs.length && n.segs[0].ends[0].level == null).flatMap(n => n.segs);
       for (const k of ['cold', 'hot']) {
@@ -273,10 +274,12 @@
       parts.push(outs <= 9 ? { size: 'ארון מחלקים 55×65×16 ס״מ', cat: '94202026', n: 1 } : { size: 'ארון מחלקים 86.3×65×16 ס״מ', cat: '94202028', n: Math.ceil(outs / 16) });
       for (const [d, cat] of [[16, 'LFA33031611'], [20, 'LFA33032016']]) { const n = ends.filter(s => s.d === d).length; if (n) parts.push({ size: `זווית 105° פליז ½״×${d}`, cat, n }); }
       cabinet.outs = outs;
+      // number every line so the manifold outlets can be labelled: cold first, then hot
+      for (const s of [...lines('cold'), ...lines('hot')]) { s.no = lineList.length + 1; lineList.push({ no: s.no, kind: s.kind, id: s.ends[0].id, d: s.d, over: s.over, len: s.len + s.drop }); }
     }
     const P = Object.values(pipes).sort((a, b) => a.kind < b.kind ? -1 : a.kind > b.kind ? 1 : b.d - a.d).map(p => ({ ...p, order: p.net * (1 + waste / 100) }));
     return {
-      g, block, nets, warn, method, cabinet, big, pipes: P, tees: Object.values(teeCount), parts: pex ? parts : Object.values(teeCount),
+      g, block, nets, warn, method, cabinet, big, lines: lineList, pipes: P, tees: Object.values(teeCount), parts: pex ? parts : Object.values(teeCount),
       total: P.reduce((a, p) => a + p.net, 0), missing: nets.flatMap(n => n.missing.map(id => ({ id, kind: n.kind }))),
       over: nets.some(n => n.segs.some(s => s.over)), sourceTee: nets.some(n => n.tees.some(t => t.atSource)),
       hotRun: nets.filter(n => n.kind === 'hot').reduce((a, n) => a + n.longest, 0),

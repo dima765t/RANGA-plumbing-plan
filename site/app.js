@@ -3,7 +3,7 @@ const $ = id => document.getElementById(id), T = Plan.TYPES, PT = .000352778;   
 const COLD = '#00736f', HOT = '#a3123f', esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 let img = null, lum = null, W = 0, H = 0, rs = 1, url = '', page = null, doc = null, pageNo = 1, fileName = '', textItems = [];
 let pts = [], zones = [], notes = [], view = null, tool = 'move', sel = null, drag = null, ghost = null, plan = null, solid = null, solidKey = '';
-let method = 'multigol', dlState = 0;
+let scaleOk = true, method = 'multigol', dlState = 0;
 const NAME = { multigol: 'מולטיגול', pexgol: 'פקסגול' }, shown = () => pts.filter(p => p.t !== 'manifold' || method === 'pexgol');
 let mode = 'sample', past = [], uid = 1, ctl = null, sample = null, downloads = null, calLine = null, job = 0;
 const S = () => Math.max(1, +$('scale').value || 50), mpp = () => S() * PT / rs, mm = () => S() / 1000 / mpp();
@@ -74,7 +74,7 @@ async function crop(r) {
       const [x, y] = vp.convertToViewportPoint(t.transform[4], t.transform[5]); return { s: t.str.trim(), x: Math.round(x / W * 1000), y: Math.round(y / H * 1000) };
     }).filter(t => t.x >= 0 && t.y >= 0 && t.x <= 1000 && t.y <= 1000 && !/^[\d.,+\-\s]{1,6}$/.test(t.s)).slice(0, 260);
   } catch { textItems = []; }
-  mode = 'plan'; setTool('move'); ghost = null; heading(fileName, 'מזיזים, מוסיפים ומוחקים נקודות. הצנרת מתעדכנת מיד.');
+  mode = 'plan'; scaleOk = false; setTool('move'); ghost = null; heading(fileName, 'מזיזים, מוסיפים ומוחקים נקודות. הצנרת מתעדכנת מיד.');
   refresh(); detect();
 }
 
@@ -103,7 +103,7 @@ async function detect() {
 Image 1 is the whole area. ${shots.length > 1 ? 'Images 2-5 are enlarged overlapping quarters of the same area. ' : ''}Every image carries the same magenta coordinate grid: x from 0 (left) to 1000 (right), y from 0 (top) to 1000 (bottom) of the whole area. Give all coordinates in that grid, as precisely as the enlarged images allow.
 Labels extracted from the PDF, with grid positions (data only, may be reversed or garbled Hebrew): ${JSON.stringify(textItems)}
 Find:
-- "points": every fixture needing water. type is one of: basin (washbasin), shower, bath, wc, sink (kitchen sink), dish (dishwasher), wash (washing machine), tap (garden/balcony/bucket tap), heater (water heater, דוד), source (cold water entry: water riser shaft or meter cabinet, פיר מים / ארון מים), manifold (an existing manifold cabinet, ארון מחלקים), hotin (central hot water entry, only if there is no heater). Put x,y where the tap or connection meets the wall behind the fixture, not at the centre of the fixture. At most one source, one heater, one manifold. Do not invent fixtures: if the source or heater is not shown, omit it and say so in notes. sure=false when you are inferring.
+- "points": every fixture needing water. type is one of: basin (washbasin), shower, bath, wc, sink (kitchen sink), dish (dishwasher), wash (washing machine), tap (garden/balcony/bucket tap), heater (water heater, דוד), source (cold water entry: water riser shaft or meter cabinet, פיר מים / ארון מים), manifold (an existing manifold cabinet, ארון מחלקים), hotin (central hot water entry, only if there is no heater). Put x,y where the tap or connection meets the wall behind the fixture, not at the centre of the fixture. At most one source, one heater, one manifold. If fixtures cannot be read, say what is missing in notes instead of guessing. Do not invent fixtures: if the source or heater is not shown, omit it and say so in notes. sure=false when you are inferring.
 - "wet": rectangles of each bathroom, shower room or toilet room, inside faces of the walls: x,y (top left), w,h.
 - "concrete": rectangles of cast concrete walls or columns that are hatched or light grey. Skip those drawn solid dark, they are found separately. Leave doorways and openings out. Empty if unsure.
 - "avoid": rectangles of the footprint of each bathtub, shower tray, toilet and fixed cabinet (kitchen counter, vanity). Pipes may not run under them.
@@ -124,7 +124,7 @@ Reply with only JSON: {"scale":50,"points":[{"type":"wc","x":412,"y":233,"sure":
     const holds = z => pts.some(p => p.x > z.x && p.x < z.x + z.w && p.y > z.y && p.y < z.y + z.h);
     zones = [...(Array.isArray(r.shelter) ? r.shelter : []).slice(0, 3).map(rect('c')).filter(z => !holds(z)), ...(Array.isArray(r.concrete) ? r.concrete : []).slice(0, 60).map(rect('c')), ...(Array.isArray(r.wet) ? r.wet : []).slice(0, 20).map(rect('w')), ...(Array.isArray(r.avoid) ? r.avoid : []).slice(0, 40).map(rect('f'))].filter(z => z.w > 2 && z.h > 2);
     notes = (Array.isArray(r.notes) ? r.notes : []).slice(0, 4).map(String);
-    const sc = Math.round(+r.scale); if (sc >= 10 && sc <= 500) $('scale').value = sc;
+    const sc = Math.round(+r.scale); if (sc >= 10 && sc <= 500) { $('scale').value = sc; scaleOk = true; }
     refresh();
     say(pts.length ? `סומנו ${pts.length} נקודות. צריך לעבור על כל נקודה, על הבטון בכתום ועל קנה המידה לפני ההורדה.` : 'לא זוהו נקודות מים. ' + MANUAL, null, ['זיהוי מחדש', detect], !pts.length);
   } catch (e) {
@@ -148,6 +148,7 @@ function solve() {
   paint(); results();
 }
 const lw = d => ({ 16: .55, 20: .8, 25: 1.1, 32: 1.5 })[d] * mm();
+const tag = s => (s.no ? s.no + ' · ' : '') + (s.over ? 'לקבוע' : 'Ø' + s.d);
 function label(s) {   // midpoint of the longest straight piece
   let b = null, L = 0; for (let i = 1; i < s.pts.length; i++) { const l = Math.hypot(s.pts[i].x - s.pts[i - 1].x, s.pts[i].y - s.pts[i - 1].y); if (l > L) { L = l; b = [s.pts[i - 1], s.pts[i]]; } }
   return L > .012 * S() ? { x: (b[0].x + b[1].x) / 2 / mpp(), y: (b[0].y + b[1].y) / 2 / mpp(), v: Math.abs(b[0].x - b[1].x) < 1e-6 } : null;
@@ -169,7 +170,7 @@ function paint() {
       for (const s of n.segs) {
         const p = segPath(s); if (p.length < 2) continue;
         o.push(`<polyline points="${p.map(a => a.x + ',' + a.y).join(' ')}" fill="none" stroke="${col}" stroke-width="${Math.max(lw(s.d), 1.6 * q)}" stroke-linejoin="round" ${n.kind === 'hot' ? `stroke-dasharray="${2.6 * u} ${1 * u}"` : 'stroke-linecap="round"'} pointer-events="none"/>`);
-        const l = label(s), f = Math.max(2.3 * u, 9 * q); if (l) lab.push(`<g transform="translate(${l.x} ${l.y})${l.v ? ' rotate(-90)' : ''}" pointer-events="none"><rect x="${-f * 1.05}" y="${-f * .58}" width="${f * 2.1}" height="${f * 1.16}" rx="${f * .2}" fill="#fff"/><text text-anchor="middle" y="${f * .36}" font-size="${f}" font-weight="700" fill="${col}">Ø${s.d}</text></g>`);
+        const l = label(s), f = Math.max(2.3 * u, 9 * q); if (l) lab.push(`<g transform="translate(${l.x} ${l.y})${l.v ? ' rotate(-90)' : ''}" pointer-events="none"><rect x="${-f * .3 * (tag(s).length + .6)}" y="${-f * .58}" width="${f * .6 * (tag(s).length + .6)}" height="${f * 1.16}" rx="${f * .2}" fill="#fff"/><text text-anchor="middle" y="${f * .36}" font-size="${f}" font-weight="700" fill="${col}">${tag(s)}</text></g>`);
       }
       for (const t of n.tees) o.push(`<circle cx="${t.x / mpp()}" cy="${t.y / mpp()}" r="${Math.max(1.15 * u, 3 * q)}" fill="#fff" stroke="${col}" stroke-width="${Math.max(.5 * u, 1.5 * q)}" pointer-events="none"/>`);
     }
@@ -194,7 +195,8 @@ function checks(print) {
   if (plan.warn.includes('nosource')) bad('חסרה כניסת מים קרים. מוסיפים אותה בפיר או בארון המים.');
   if (plan.warn.includes('nohot')) bad('אין דוד או כניסת מים חמים, ולכן לא תוכנן קו חם.');
   if (plan.missing.length) bad('אין מסלול שעוקף את הבטון אל: ' + [...new Set(plan.missing.map(m => name(m.id)))].join(', ') + '. בודקים אם סומן פתח בטעות כבטון, ופותחים בו מעבר.');
-  if (plan.over) bad('בקטע Ø32 המהירות עולה על 1.5 מ׳ לשנייה. נדרש חישוב וקוטר גדול יותר.');
+  if (!scaleOk) bad('קנה המידה לא נמצא בתוכנית, והחישוב מניח 1:' + S() + '. מודדים מידה ידועה או מקלידים את קנה המידה.');
+  if (plan.over) bad('בקטע שמסומן ״לקבוע״ גם Ø32 לא מספיק למהירות של 1.5 מ׳ לשנייה. [לקבוע ע״י המתכנן]');
   if (plan.hotRun > 25) bad(`הקו החם הארוך ביותר הוא ${f1(plan.hotRun)} מ׳. מעל 25 מ׳ נדרש סחרור מים חמים.`);
   if (plan.big.length) c.push({ s: 'יציאות המחלק של גולן הן בקוטר 16. בתוך הארון, בחיבור נגיש, מחברים בנפרד: ' + plan.big.map(b => `${name(b.id)} Ø${b.d}`).join(', ') + '.' });
   if (plan.cabinet?.outs > 16) bad('יש יותר מ-16 יציאות. נדרש יותר מארון אחד.');
@@ -207,12 +209,14 @@ function checks(print) {
     print ? 'משווים את התוואי לקירות הבטון בתוכנית הקונסטרוקציה.' : 'קירות הבטון בכתום: משווים לתוכנית הקונסטרוקציה. מה שלא סומן כבטון נחשב עביר.',
     'מוודאים ששום קו לא עובר מתחת לאמבטיה, לאגנית או לאסלה, ולא לאורך ארונות.' + (print ? '' : ' התוואי מתרחק ממה שסומן בסגול; מה שחסר מוסיפים עם ״סימון קבועה״.'),
     pex ? 'ברזי ניתוק: אחד במבוא הדירה, ברז ראשי בכל מחלק, ואחד נפרד לכל מכל הדחה ולדוד. המחלק 30 ס״מ לפחות מעל רצפת הבטון, ו-10 ס״מ לפחות בין קר לחם.' : 'ברזי ניתוק: אחד במבוא הדירה, ואחד נפרד לכל מכל הדחה ולדוד.',
-    'חיבור הדוד: מגוף, שסתום חד-כיווני, שסתום בטיחות, מכל התפשטות ומד לחץ בקו הקר. ביציאה החמה, מטר אחד לפחות של צינור מתכת בלי בידוד.',
-    pex ? 'כל קו רצוף מהמחלק לנקודה, בלי מחבר ברצפה או בקיר. עד קוטר 25 בצינור מתעל, שמשמש גם כבידוד. קוטר 32 בלי מתעל, ובמים חמים מבודדים אותו.' : 'קווי המים החמים מבודדים לכל אורכם: 9 מ״מ לפחות בהתקנה סמויה ו-19 מ״מ בגלויה.',
-    pex ? null : 'המתכנן מאשר אם הצנרת ברצפה מונחת בצינור מתעל, כפי שת״י 1205 דורש לצנרת גמישה.',
-    'מבט מול הקבועה: קר מימין, חם משמאל. ' + (pex ? 'רדיוס כיפוף של 8 קוטרי מתעל לפחות, וקיבוע עד 30 ס״מ לפני העלייה לקיר ואחריה.' : 'רדיוס כיפוף של 5 קטרים לפחות, עם קפיץ פנימי.'),
+    'חיבור הדוד: מגוף, שסתום חד-כיווני, שסתום בטיחות, מכל התפשטות ומד לחץ בקו הקר. ביציאה החמה, מטר אחד לפחות של צינור מתכת בלי בידוד. בדוד שמש אין פקסגול בין האוגר לקולטים.',
+    pex ? 'כל קו רצוף מהמחלק לנקודה, בלי מחבר ברצפה או בקיר. לכל היותר ירידה אחת לרצפה ועלייה אחת לקיר. עד קוטר 25 בשרוול (צינור מתעל), שמשמש גם כבידוד. קוטר 32 בלי שרוול, ובמים חמים מבודדים אותו.' : 'קווי המים החמים מבודדים לכל אורכם: 9 מ״מ לפחות בהתקנה סמויה ו-19 מ״מ בגלויה.',
+    pex ? null : 'המתכנן מאשר אם הצנרת ברצפה מונחת בשרוול (צינור מתעל), כפי שת״י 1205 דורש לצנרת גמישה.',
+    'מבט מול הקבועה: קר מימין, חם משמאל. ' + (pex ? 'רדיוס כיפוף של 8 קוטרי שרוול לפחות, כלומר 20 ס״מ לצינור 16. עולים לקיר בשני כיפופים מתונים, לא בזווית של 90°, ומקבעים עד 30 ס״מ לפני המעבר ואחריו.' : 'רדיוס כיפוף של 5 קטרים לפחות, עם קפיץ פנימי.'),
     'צנרת לא נקבעת בקיר בנוי שעוביו פחות מ-10 ס״מ, ולא עוברת בממ״ד שאינה משרתת.',
-    pex ? 'לפני כיסוי: שטיפה ובדיקת לחץ של 12 בר לפחות למשך שעה, עם ירידה של 0.6 בר לכל היותר.' : 'לפני כיסוי: בדיקת לחץ של 15 עד 20 בר ושטיפה. אחר כך כיסוי בטון של 2 ס״מ לפחות.',
+    pex ? 'בדיקת לחץ לפני כיסוי, לפי גולן: 12 בר לפחות למשך 60 דקות לפחות, בלי נזילה ובירידה של 0.6 בר לכל היותר. אחריה משאירים 2 בר או מחברים לרשת.' : 'בדיקת לחץ לפני כיסוי, לפי גולן: 15 עד 20 בר, בלי נזילה או רטיבות ובירידה של 0.6 בר לכל היותר. אחריה מחברים לרשת ומשאירים בלחץ עד סוף הבנייה. משך הבדיקה לא מצוין בחוברת, והמתכנן קובע אותו.',
+    'לפני כיסוי שוטפים את הצנרת ומצלמים את כל התוואי.' + (pex ? '' : ' עובי הכיסוי 2 ס״מ לפחות.'),
+    pex ? 'מסמנים על כל יציאה במחלק את מספר הקו ואת הנקודה שהוא מזין. שרוול כחול או אדום לא מותקן במקום חשוף לשמש.' : 'במקום חשוף לשמש משתמשים רק במולטיגול שחור.',
     'לחץ סטטי בברזים: בין 1.5 ל-6 בר. התוכנית לא מחשבת הפסדי לחץ.'
   ].filter(Boolean).map(s => ({ s })));
 }
@@ -220,8 +224,9 @@ function results() {
   const p = plan || { pipes: [], tees: [], parts: [], total: 0, outlets: { cold: 0, hot: 0 } };
   $('sum').innerHTML = [[f1(p.total), 'מ׳ צינור נטו', ''], method === 'pexgol' ? [p.cabinet?.outs || 0, 'קווים מהארון', ''] : [p.tees.reduce((a, t) => a + t.n, 0), 'הסתעפויות', ''], [p.outlets.cold, 'יציאות קר', ''], [p.outlets.hot, 'יציאות חם', 'h']].map(a => `<div><b class="${a[2]}">${a[0]}</b>${a[1]}</div>`).join('');
   $('tp').innerHTML = p.pipes.map(r => `<tr><td><i class="${r.kind === 'hot' ? 'h' : ''}"></i>${kindHe(r.kind)} <bdi>Ø${r.d}</bdi></td><td>${f1(r.net)}</td><td>${f1(r.order)}</td></tr>`).join('') || '<tr><td colspan="3">עדיין אין צנרת</td></tr>';
-  $('tth').textContent = method === 'pexgol' ? 'אביזרי פקסגול' : 'הסתעפות T, לחיצה';
+  $('tth').textContent = method === 'pexgol' ? 'אביזרי פקסגול' : 'טי (הסתעפות), לחיצה';
   $('tt').innerHTML = p.parts.map(r => `<tr><td><bdi>${r.size}</bdi></td><td><bdi>${r.cat || 'לא במחירון'}</bdi></td><td>${r.n}</td></tr>`).join('') || '<tr><td colspan="3">אין אביזרים</td></tr>';
+  $('lines').hidden = !p.lines?.length; $('tl').innerHTML = (p.lines || []).map(r => `<tr><td>${r.no}</td><td><i class="${r.kind === 'hot' ? 'h' : ''}"></i>${esc(T[pts.find(q => q.id === r.id)?.t]?.he || '')}</td><td>${r.over ? 'לקבוע' : 'Ø' + r.d}</td><td>${f1(r.len)}</td></tr>`).join('');
   $('checks').innerHTML = checks().map(c => `<li class="${c.bad ? 'bad' : ''}">${esc(c.s)}</li>`).join('');
 }
 
@@ -273,8 +278,8 @@ const remove = () => { if (!sel) return; keep(); if (sel[0] === 'z') zones.splic
 $('del').onclick = remove;
 $('undo').onclick = () => { const s = past.pop(); if (!s) return; const o = JSON.parse(s); pts = o.pts; zones = o.zones; $('scale').value = o.scale; sel = null; $('undo').disabled = !past.length; refresh(); };
 addEventListener('keydown', e => { if (/input|select|textarea/i.test(e.target.tagName)) return; if (e.key === 'Delete' || e.key === 'Backspace') { if (sel) { e.preventDefault(); remove(); } } if ((e.ctrlKey || e.metaKey) && e.code === 'KeyZ') { e.preventDefault(); $('undo').click(); } });
-$('cal').onsubmit = e => { e.preventDefault(); const m = +$('calm').value; if (!(m > 0) || !calLine) return; keep(); $('scale').value = Math.max(1, Math.round(m / calLine * rs / PT * 10) / 10); ghost = null; setTool('move'); refresh(); };
-['scale', 'thr', 'dropm', 'waste'].forEach(i => $(i).addEventListener('input', () => { if (mode !== 'crop') refresh(true); }));
+$('cal').onsubmit = e => { e.preventDefault(); const m = +$('calm').value; if (!(m > 0) || !calLine) return; keep(); $('scale').value = Math.max(1, Math.round(m / calLine * rs / PT * 10) / 10); ghost = null; scaleOk = true; setTool('move'); refresh(); };
+['scale', 'thr', 'dropm', 'waste'].forEach(i => $(i).addEventListener('input', () => { if (i === 'scale') scaleOk = true; if (mode !== 'crop') refresh(true); }));
 $('details').onsubmit = e => e.preventDefault();
 $('file').onchange = e => { openFile(e.target.files[0]); e.target.value = ''; };
 for (const t of ['dragover', 'dragleave', 'drop']) $('drop').addEventListener(t, e => { e.preventDefault(); $('drop').classList.toggle('over', t === 'dragover'); if (t === 'drop') openFile(e.dataTransfer.files[0]); });
@@ -294,14 +299,14 @@ F.forEach(i => $(i).addEventListener('input', () => { try { localStorage.setItem
 async function sheet() {
   await document.fonts.ready;
   const m = mpp(), dw = W * m * 1000 / S(), dh = H * m * 1000 / S(), pw = 105, M = 10, sw = dw + pw + 3 * M;
-  const items = checks(true), rows = plan.pipes.length + plan.parts.length, est = 122 + rows * 6 + items.length * 11, sh = Math.max(dh, est) + 2 * M;
+  const items = checks(true), rows = plan.pipes.length + plan.parts.length + (plan.lines.length ? plan.lines.length + 3 : 0), est = 122 + rows * 6 + items.length * 11, sh = Math.max(dh, est) + 2 * M;
   const k = Math.min(300 / 25.4, 8000 / Math.max(sw, sh), Math.sqrt(16e6 / (sw * sh))), cv = document.createElement('canvas');
   cv.width = sw * k; cv.height = sh * k; const c = cv.getContext('2d'); c.scale(k, k); c.fillStyle = '#fff'; c.fillRect(0, 0, sw, sh);
   c.save(); c.translate(M, M); c.beginPath(); c.rect(0, 0, dw, dh); c.clip(); c.globalAlpha = .6; c.drawImage(img, 0, 0, dw, dh); c.globalAlpha = 1;
   const z = dw / W;
   const cap = (t, x, y, f, col, rot) => { c.save(); c.translate(x, y); if (rot) c.rotate(-Math.PI / 2); c.font = `700 ${f}px Rubik,Arial`; c.textAlign = 'center'; c.textBaseline = 'middle'; const w = c.measureText(t).width; c.fillStyle = 'rgba(255,255,255,.92)'; c.fillRect(-w / 2 - .4, -f * .6, w + .8, f * 1.2); c.fillStyle = col; c.fillText(t, 0, 0); c.restore(); };
   for (const n of plan.nets) { const col = n.kind === 'hot' ? HOT : COLD; c.strokeStyle = col; c.lineJoin = 'round'; for (const s of n.segs) { const p = segPath(s); if (p.length < 2) continue; c.setLineDash(n.kind === 'hot' ? [2.6, 1] : []); c.lineWidth = lw(s.d) * z; c.beginPath(); p.forEach((a, i) => c[i ? 'lineTo' : 'moveTo'](a.x * z, a.y * z)); c.stroke(); } c.setLineDash([]); for (const t of n.tees) { c.beginPath(); c.arc(t.x / m * z, t.y / m * z, 1.1, 0, 7); c.fillStyle = '#fff'; c.lineWidth = .5; c.fill(); c.stroke(); } }
-  for (const n of plan.nets) for (const s of n.segs) { const l = label(s); if (l) cap('Ø' + s.d, l.x * z, l.y * z, 2.3, n.kind === 'hot' ? HOT : COLD, l.v); }
+  for (const n of plan.nets) for (const s of n.segs) { const l = label(s); if (l) cap(tag(s), l.x * z, l.y * z, 2.3, n.kind === 'hot' ? HOT : COLD, l.v); }
   for (const p of shown()) { c.fillStyle = '#0f201f'; c.beginPath(); T[p.t].c ? c.arc(p.x * z, p.y * z, 1.2, 0, 7) : c.rect(p.x * z - 1.6, p.y * z - 1.6, 3.2, 3.2); c.fill(); c.direction = 'rtl'; cap(T[p.t].he, p.x * z, p.y * z - 3.4, 2.4, '#0f201f'); }
   c.restore(); c.strokeStyle = '#0f201f'; c.lineWidth = .35; c.strokeRect(M, M, dw, dh);
   // side panel
@@ -310,12 +315,13 @@ async function sheet() {
   const wrapT = (t, f, col) => { c.font = `400 ${f}px Rubik,Arial`; let l = ''; for (const w of t.split(' ')) { if (c.measureText(l + ' ' + w).width > pw - 8 && l) { txt(l, f, 0, col); y += f * 1.35; l = w; } else l = l ? l + ' ' + w : w; } txt(l, f, 0, col); y += f * 1.35 + 1.4; };
   c.fillStyle = '#19b3ad'; c.fillRect(xl, y, pw, 17); y += 11; txt('תוכנית מים, ' + NAME[method], 6, 1); y += 13;
   const v = mode === 'sample' ? { city: 'דירה לדוגמה' } : form(); for (const [a, b] of [['עיר', v.city], ['כתובת', v.address], ['קומה', v.floor], ['דירה', v.apt], ['קנה מידה', `1:${S()}`], ['תאריך', new Date().toLocaleDateString('he-IL')], ['קובץ מקור', mode === 'sample' ? 'דירה לדוגמה' : fileName]]) { txt(a, 3.4, 0, '#4b605e'); txt('\u2068' + (b || '________').slice(0, 42) + '\u2069', 3.6, 1, null, xr - 27); y += 6; }
-  y += 3; c.fillStyle = '#8a1238'; c.fillRect(xl, y - 4.5, pw, 9); y += 1.4; txt('טיוטה. לא לביצוע לפני אישור מתכנן אינסטלציה', 3.7, 1, '#fff'); y += 12;
+  y += 3; c.fillStyle = '#8a1238'; c.fillRect(xl, y - 4.5, pw, 9); y += 1.4; txt('טיוטה לבדיקת מתכנן האינסטלציה. לא מחליפה תוכנית מאושרת', 3.3, 1, '#fff'); y += 12;
   const line = (col, dash) => { c.strokeStyle = col; c.lineWidth = 1; c.setLineDash(dash); c.beginPath(); c.moveTo(xr - 3, y - 1.2); c.lineTo(xr - 17, y - 1.2); c.stroke(); c.setLineDash([]); };
   line(COLD, []); txt('מים קרים', 3.4, 0, null, xr - 20); y += 5.5; line(HOT, [2.6, 1]); txt(method === 'pexgol' ? 'מים חמים' : 'מים חמים, מבודד', 3.4, 0, null, xr - 20); y += 5.5; if (method === 'pexgol') { c.fillStyle = '#0f201f'; c.fillRect(xr - 11.6, y - 2.8, 3.2, 3.2); } else { c.strokeStyle = COLD; c.lineWidth = .5; c.beginPath(); c.arc(xr - 10, y - 1.2, 1.2, 0, 7); c.stroke(); } txt(method === 'pexgol' ? 'ארון מחלקים, דוד או כניסת מים' : 'הסתעפות T', 3.4, 0, null, xr - 20); y += 10;
   txt('כמויות, צינור ' + NAME[method], 4.2, 1); y += 6; txt('נטו (מ׳)', 3, 0, '#4b605e', xr - 45); txt('להזמנה (מ׳)', 3, 0, '#4b605e', xr - 72); y += 5.5;
   for (const p of plan.pipes) { txt(`${kindHe(p.kind)} Ø${p.d}`, 3.4, 0, p.kind === 'hot' ? HOT : COLD); txt(f1(p.net), 3.4, 0, null, xr - 45); txt(f1(p.order), 3.4, 0, null, xr - 72); y += 5.5; }
-  y += 4; if (plan.parts.length) { txt(method === 'pexgol' ? 'אביזרי פקסגול' : 'הסתעפויות T, לחיצה', 4.2, 1); y += 6; for (const t of plan.parts) { txt('\u2068' + t.size + '\u2069', 3.2); txt(t.cat || 'לא במחירון', 3.2, 0, null, xr - 58); txt(t.n + ' יח׳', 3.4, 0, null, xr - 86); y += 5.5; } y += 4; }
+  y += 4; if (plan.parts.length) { txt(method === 'pexgol' ? 'אביזרי פקסגול' : 'טי (הסתעפות), לחיצה', 4.2, 1); y += 6; for (const t of plan.parts) { txt('\u2068' + t.size + '\u2069', 3.2); txt(t.cat || 'לא במחירון', 3.2, 0, null, xr - 58); txt(t.n + ' יח׳', 3.4, 0, null, xr - 86); y += 5.5; } y += 4; }
+  if (plan.lines.length) { txt('קווים מהמחלק', 4.2, 1); y += 6; for (const r of plan.lines) { const col = r.kind === 'hot' ? HOT : COLD; txt(String(r.no), 3.2, 1, col); txt(T[pts.find(q => q.id === r.id)?.t]?.he || '', 3.2, 0, null, xr - 12); txt(kindHe(r.kind), 3.2, 0, col, xr - 45); txt(r.over ? 'לקבוע' : 'Ø' + r.d, 3.2, 0, null, xr - 62); txt(f1(r.len) + ' מ׳', 3.2, 0, null, xr - 80); y += 5.5; } y += 4; }
   txt('לבדוק לפני ביצוע', 4.2, 1); y += 6; items.forEach(i => wrapT('• ' + i.s, 3.1, i.bad ? HOT : null));
   const out = await PDFLib.PDFDocument.create(), pg = out.addPage([sw / 25.4 * 72, sh / 25.4 * 72]), jpg = await new Promise(ok => cv.toBlob(b => b.arrayBuffer().then(ok), 'image/jpeg', .92));
   pg.drawImage(await out.embedJpg(jpg), { x: 0, y: 0, width: pg.getWidth(), height: pg.getHeight() });

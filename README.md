@@ -92,6 +92,7 @@ The plan is meant to follow **Israeli Standard 1205, parts 1 to 6**, and Golan's
 | Pexgol: each outlet connected straight to the manifold, no joints | Golan pp. 8, 9 and 13 | Automatic |
 | Pexgol: cabinet accessible, 30 cm above the slab, 10 cm between cold and hot | Golan p. 11 | Position proposed, user confirms; rest is a site check |
 | Bend radius: Multigol 5 pipe diameters, Pexgol 8 conduit diameters | Golan pp. 9 and 19 | Site check only |
+| Each manifold line numbered with the outlet it feeds | Golan p. 11; project instructions | Automatic, on the drawing and in a table |
 | Pressure test before covering | Golan pp. 13 and 23 | Site check only |
 
 Rules are paraphrased here. The standard and Golan's PDFs are licensed or copyrighted, so they are not in this repository and `.gitignore` blocks PDFs.

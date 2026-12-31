@@ -79,7 +79,7 @@ h1{font-size:clamp(34px,4.6vw,52px);font-weight:700}
 <section id="method"><div class="wrap"><fieldset><legend>שיטת ההתקנה</legend><div id="opts">
  <label><span><b><input type="radio" name="method" id="m-multigol" value="multigol" checked>מולטיגול</b><small>קו ראשי שמתפצל ב-T לכל נקודה. פחות צינור, יותר חיבורים.</small></span>
   <svg viewBox="0 0 240 110" fill="none" aria-hidden="true"><path d="M6 78H222" stroke="var(--cold)" stroke-width="9"/><path d="M60 78V22M114 78V22M168 78V22M222 82V22" stroke="var(--cold)" stroke-width="5"/><g fill="var(--bg)" stroke="var(--cold)" stroke-width="4"><circle cx="60" cy="78" r="8"/><circle cx="114" cy="78" r="8"/><circle cx="168" cy="78" r="8"/></g><g fill="currentColor"><circle cx="60" cy="18" r="8"/><circle cx="114" cy="18" r="8"/><circle cx="168" cy="18" r="8"/><circle cx="222" cy="18" r="8"/></g></svg></label>
- <label><span><b><input type="radio" name="method" id="m-pexgol" value="pexgol">פקסגול</b><small>קו רצוף מארון מחלקים לכל נקודה, בצינור מתעל. בלי חיבורים ברצפה.</small></span>
+ <label><span><b><input type="radio" name="method" id="m-pexgol" value="pexgol">פקסגול</b><small>קו רצוף מארון מחלקים לכל נקודה, בשרוול (צינור בתוך צינור). בלי חיבורים ברצפה.</small></span>
   <svg viewBox="0 0 240 110" fill="none" aria-hidden="true"><path d="M6 86H44" stroke="var(--cold)" stroke-width="9"/><path d="M50 74H60V22M50 82H114V22M50 90H168V22M50 98H222V22" stroke="var(--cold)" stroke-width="5"/><rect x="30" y="62" width="24" height="44" rx="3" fill="#c08a2c"/><g fill="currentColor"><circle cx="60" cy="18" r="8"/><circle cx="114" cy="18" r="8"/><circle cx="168" cy="18" r="8"/><circle cx="222" cy="18" r="8"/></g></svg></label>
 </div></fieldset></div></section>
 
@@ -142,6 +142,7 @@ footer{background:var(--field);color:var(--field-ink);padding-block:26px}
  <div><h2>כמויות</h2><div id="sum"></div>
   <table><thead><tr><th>צינור</th><th>נטו (מ׳)</th><th>להזמנה (מ׳)</th></tr></thead><tbody id="tp"></tbody></table>
   <table><thead><tr><th id="tth"></th><th>מק״ט גולן</th><th>יח׳</th></tr></thead><tbody id="tt"></tbody></table>
+  <table id="lines" hidden><thead><tr><th>קו</th><th>נקודת צריכה</th><th>קוטר</th><th>אורך (מ׳)</th></tr></thead><tbody id="tl"></tbody></table>
  </div>
  <div><h2>לבדוק לפני ביצוע</h2><ul id="checks"></ul>
   <div id="rules"><h3>איך התוואי נקבע</h3>
@@ -156,7 +157,7 @@ footer{background:var(--field);color:var(--field-ink);padding-block:26px}
 #get p{margin-top:6px}#get button{min-height:56px;padding-inline:28px;font-size:19px}footer{border-top:1px solid color-mix(in srgb,currentColor 25%,transparent)}
 </style>
 <section id="get"><div class="wrap"><div><h2 id="dlh"></h2><p>קובץ PDF בקנה מידה, עם פרטי הדירה, הקטרים והכמויות.</p></div><button id="save2" class="go dl" hidden></button><p id="nodl" hidden>ההורדה זמינה כשהדף פתוח בתוך Claude.</p></div></section>
-<footer><div class="wrap">טיוטת תכנון למים קרים וחמים בלבד. אין לבצע לפני אישור וחתימה של מתכנן אינסטלציה.</div></footer>
+<footer><div class="wrap">טיוטה למים קרים וחמים בלבד, לבדיקה ולאישור של מתכנן האינסטלציה המורשה של הפרויקט. היא לא מחליפה את התוכנית המאושרת.</div></footer>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
